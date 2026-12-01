@@ -77,14 +77,6 @@
         border-radius: 50%;
         background: var(--state);
       }
-      details {
-        margin-top: 20px;
-      }
-      details summary {
-        cursor: pointer;
-        font-size: 14px;
-        font-weight: 600;
-      }
       label {
         display: flex;
         align-items: center;
@@ -120,9 +112,6 @@
         padding: 8px 10px;
         border-radius: 4px;
         background: var(--surface-1);
-      }
-      input[type='number'] {
-        width: 70px;
       }
       .banner {
         flex: 1;
@@ -215,17 +204,6 @@
       <tbody id="history"></tbody>
     </table>
 
-    <details>
-      <summary>Réglages</summary>
-      <p class="row">
-        <label><input type="checkbox" id="auto" /> Associer d’office un agent dont le nom contient un ticket (RING-123 Titre, Corriger RING-123)</label>
-      </p>
-      <p class="row">
-        <label>Vérifier toutes les <input type="number" id="minutes" min="1" max="1440" /> minutes</label>
-      </p>
-      <button class="primary" id="save">Enregistrer</button>
-    </details>
-
     <script>
       const $ = (id) => document.getElementById(id)
       const el = (tag, text, attrs = {}) => Object.assign(document.createElement(tag), { textContent: text ?? '' }, attrs)
@@ -233,8 +211,7 @@
       let view = null
       const asked = new Set()
       let focused = false
-      // A refresh of the panel keeps what the user changed and has not saved yet.
-      let dirty = false
+      // A live refresh of the panel keeps the rule being edited.
       let edit = null
       const CATEGORIES = [
         ['new', 'À faire'],
@@ -422,10 +399,6 @@
         renderSites(v.sites ?? [])
         renderAgent(v.agent)
         renderRules(v)
-        if (!dirty) {
-          $('auto').checked = v.settings.auto
-          $('minutes').value = v.settings.minutes
-        }
         $('tags').replaceChildren(
           ...v.tags.map(({ id, tag }) => {
             const row = el('tr')
@@ -457,16 +430,6 @@
         }
       }
 
-      $('auto').onchange = () => (dirty = true)
-      $('minutes').oninput = () => (dirty = true)
-      $('save').onclick = () => {
-        dirty = false
-        squadron.send({
-          type: 'settings',
-          minutes: Math.max(1, parseInt($('minutes').value) || 15),
-          auto: $('auto').checked,
-        })
-      }
       $('check').onclick = () => squadron.send({ type: 'check' })
       squadron.on(render)
       squadron.send({ type: 'ready' })

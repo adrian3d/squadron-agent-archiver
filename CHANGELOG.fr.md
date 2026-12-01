@@ -1,3 +1,7 @@
+## 0.4.0 · 2026-12-01
+
+- L'association d'office et l'intervalle de vérification passent sur la page de l'extension, dans Réglages › Extensions. Une valeur changée dans le panneau revient à sa valeur par défaut : activée, toutes les 15 minutes.
+
 ## 0.3.0 · 2026-12-01
 
 - Première version publiée : associe les agents à des tickets Jira, tout seul quand le nom d'un agent contient la clé d'un ticket, depuis le menu de l'agent, ou avec l'outil `jira-archive_tag`.

@@ -1,6 +1,6 @@
 {
   "id": "jira-archive",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "api": 1,
   "squadron": ">=0.64.0",
   "category": "tools",
@@ -23,6 +23,29 @@
         "input": { "type": "object", "properties": { "ticket": { "type": "string", "description": "Ticket key, like RING-123" } }, "required": ["ticket"] }
       }
     ],
+    "settings": {
+      "options": [
+        {
+          "id": "auto",
+          "label": { "en": "Tag agents on their own", "fr": "Associer d’office" },
+          "hint": {
+            "en": "An agent whose name holds a ticket key (RING-123 Title, Fix RING-123) is tagged with that ticket.",
+            "fr": "Un agent dont le nom contient la clé d’un ticket (RING-123 Titre, Corriger RING-123) est associé à ce ticket."
+          },
+          "kind": "toggle",
+          "default": true
+        },
+        {
+          "id": "minutes",
+          "label": { "en": "Check every (minutes)", "fr": "Vérifier toutes les (minutes)" },
+          "hint": { "en": "How often ticket statuses are read on Jira.", "fr": "Fréquence de lecture du statut des tickets sur Jira." },
+          "kind": "number",
+          "min": 1,
+          "max": 1440,
+          "default": 15
+        }
+      ]
+    },
     "panels": [{ "id": "main", "title": { "en": "Jira", "fr": "Jira" }, "page": "panel/index.html" }],
     "accounts": {
       "label": { "en": "Jira sites", "fr": "Sites Jira" },

@@ -2,27 +2,35 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-pub const DEFAULT_MINUTES: u32 = 15;
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub struct Settings {
-    /// Chosen before the choice went by Jira project: still the choice of a project not set yet.
-    pub statuses: Vec<String>,
-    #[serde(default)]
-    pub projects: BTreeMap<String, Vec<String>>,
+/// The options of Settings › Extensions; the defaults mirror `extension.json`.
+#[derive(Deserialize, Debug, PartialEq)]
+#[serde(default)]
+pub struct Options {
     pub minutes: u32,
     pub auto: bool,
 }
 
-impl Default for Settings {
+impl Default for Options {
     fn default() -> Self {
         Self {
-            statuses: vec![],
-            projects: BTreeMap::new(),
-            minutes: DEFAULT_MINUTES,
+            minutes: 15,
             auto: true,
         }
     }
+}
+
+impl Options {
+    pub fn parse(json: &str) -> Self {
+        serde_json::from_str(json).unwrap_or_default()
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct Settings {
+    /// Chosen before the choice went by Jira project: still the choice of a project not set yet.
+    pub statuses: Vec<String>,
+    pub projects: BTreeMap<String, Vec<String>>,
 }
 
 impl Settings {
@@ -283,7 +291,19 @@ mod tests {
     fn keeps_the_settings_saved_before_the_choice_by_project() {
         let saved = r#"{"statuses":["Done"],"minutes":5,"auto":false}"#;
         let settings: Settings = serde_json::from_str(saved).unwrap();
-        assert_eq!(settings.minutes, 5);
         assert!(settings.archives(&tag("RING-1", None), "Done"));
+    }
+
+    #[test]
+    fn reads_the_options_of_squadron() {
+        assert_eq!(
+            Options::parse(r#"{"minutes":5,"auto":false}"#),
+            Options {
+                minutes: 5,
+                auto: false
+            }
+        );
+        assert_eq!(Options::parse("{}"), Options::default());
+        assert_eq!(Options::parse("not json"), Options::default());
     }
 }

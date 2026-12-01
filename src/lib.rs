@@ -1,7 +1,7 @@
 mod jira;
 mod rules;
 
-use rules::{Settings, Tag, Tags, jira_project, ticket_key, ticket_keys};
+use rules::{Options, Settings, Tag, Tags, jira_project, ticket_key, ticket_keys};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use squadron_extension_api::{Account, Agent, Extension, host, squadron_extension};
@@ -50,8 +50,12 @@ fn now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-fn arm(settings: &Settings) {
-    host::set_timer(settings.minutes.max(1) * 60);
+fn options() -> Options {
+    Options::parse(&host::options())
+}
+
+fn arm() {
+    host::set_timer(options().minutes.max(1) * 60);
 }
 
 fn chip(id: &str, tag: Option<&Tag>) {
@@ -158,7 +162,7 @@ fn follow(activity: &Activity) -> Result<bool, String> {
         save("tags", &tags);
         return Ok(true);
     }
-    if skipped.get(&activity.id) == Some(&activity.name) || !load::<Settings>("settings").auto {
+    if skipped.get(&activity.id) == Some(&activity.name) || !options().auto {
         return Ok(false);
     }
     // The event's agent has an opaque project id; the tag keeps the agent as `agents()` gives it.
@@ -195,23 +199,18 @@ fn sweep(settings: &Settings) -> Result<usize, String> {
     let mut skipped: BTreeMap<String, String> = load("skipped");
     tags.retain(|id, _| open(id));
     skipped.retain(|id, _| open(id));
-    let outcome = refresh(settings, &agents, &mut tags, &mut skipped);
+    let auto = options().auto;
+    let outcome = agents
+        .iter()
+        .filter(|_| auto)
+        .try_for_each(|agent| auto_tag(agent, &mut tags, &mut skipped))
+        .and_then(|()| refresh(settings, &agents, &mut tags));
     save("tags", &tags);
     save("skipped", &skipped);
     outcome
 }
 
-fn refresh(
-    settings: &Settings,
-    agents: &[Agent],
-    tags: &mut Tags,
-    skipped: &mut BTreeMap<String, String>,
-) -> Result<usize, String> {
-    if settings.auto {
-        for agent in agents {
-            auto_tag(agent, tags, skipped)?;
-        }
-    }
+fn refresh(settings: &Settings, agents: &[Agent], tags: &mut Tags) -> Result<usize, String> {
     let mut history: Vec<Archived> = load("history");
     let mut archived = vec![];
     let mut failure = None;
@@ -290,7 +289,6 @@ fn view(agent: Option<&Agent>, notice: Option<String>) -> Value {
         .collect();
     json!({
         "sites": sites,
-        "settings": { "minutes": settings.minutes, "auto": settings.auto },
         "project": project,
         "statuses": loaded,
         "rule": project.as_deref().map(|p| settings.chosen(p)),
@@ -323,16 +321,6 @@ fn repaint() {
 fn on_panel(message: &Value, agent: Option<&Agent>) -> Option<String> {
     let failed = |e: String| Some(format!("⚠ {e}"));
     match message["type"].as_str()? {
-        "settings" => {
-            let mut settings: Settings = load("settings");
-            settings.minutes = message["minutes"]
-                .as_u64()
-                .map_or(settings.minutes, |m| m.clamp(1, 1440) as u32);
-            settings.auto = message["auto"].as_bool().unwrap_or(settings.auto);
-            save("settings", &settings);
-            arm(&settings);
-            check().err().and_then(failed)
-        }
         "rule" => {
             let mut tags: Tags = load("tags");
             let tag = tags.get_mut(&agent?.id)?;
@@ -405,7 +393,14 @@ impl Extension for JiraArchive {
                 if let Err(e) = check() {
                     host::log(&e);
                 }
-                arm(&load("settings"));
+                arm();
+            }
+            "options.changed" => {
+                arm();
+                if let Err(e) = check() {
+                    host::log(&e);
+                }
+                repaint();
             }
             "agent.status" | "agent.started" | "agent.archived" => {
                 let Ok(activity) = serde_json::from_str::<Activity>(&data) else {

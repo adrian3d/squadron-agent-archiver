@@ -8,7 +8,7 @@ Associe chaque agent Squadron à un ticket Jira et archive l'agent quand son tic
 - **Puce Jira** : la ligne de l'agent, dans la liste des agents, montre la clé du ticket ; un clic l'ouvre dans Jira, le survol donne son statut et son titre. Un point de couleur marque un ticket terminé, en cours ou introuvable. La puce reste sur l'agent archivé.
 - **Archivage** : à chaque vérification (au lancement, puis toutes les *n* minutes, ou par *Squadron › Vérifier les tickets Jira*), un agent dont le ticket est dans un statut coché est archivé. Squadron refuse tant que l'agent travaille, attend une réponse, est épinglé, distant ou affiché ; l'extension réessaie à la vérification suivante.
 - **Quand archiver** (panneau *Ticket Jira*) : chaque projet Jira a sa règle, les statuts qui archivent ses agents, rangés par catégorie (à faire, en cours, terminé). Un agent suit la règle de son projet, sauf si on lui *définit une exception* : ses propres statuts, jusqu'à *Revenir à la règle du projet*. Aucun statut n'est choisi par défaut : rien n'est archivé tant qu'on n'en a pas choisi.
-- **Réglages** (en bas du panneau) : association d'office et intervalle de vérification.
+- **Réglages** (Squadron › Réglages › Extensions › Archivage Jira) : association d’office et intervalle de vérification.
 
 ## Prérequis
 

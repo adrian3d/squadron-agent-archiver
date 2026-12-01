@@ -1,3 +1,7 @@
+## 0.4.0 · 2026-12-01
+
+- Tagging agents on their own and the check interval move to the extension's page in Settings › Extensions. A value you had changed in the panel goes back to its default: on, every 15 minutes.
+
 ## 0.3.0 · 2026-12-01
 
 - First published version: tags agents with Jira tickets, on their own when an agent's name holds a ticket key, from the agent menu, or with the `jira-archive_tag` tool.
