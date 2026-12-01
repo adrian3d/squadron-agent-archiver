@@ -1,0 +1,44 @@
+{
+  "id": "jira-archive",
+  "version": "0.3.0",
+  "api": 1,
+  "squadron": ">=0.64.0",
+  "category": "tools",
+  "name": { "en": "Jira archiving", "fr": "Archivage Jira" },
+  "description": {
+    "en": "Tags agents with Jira tickets, on their own when an agent's name contains a ticket key, and archives an agent once its ticket reaches one of the statuses you choose. It reads your agents and archives them, and reads ticket statuses on the Jira sites you add.",
+    "fr": "Associe les agents à des tickets Jira, tout seul quand le nom d’un agent contient la clé d’un ticket, et archive l’agent dès que son ticket atteint un des statuts choisis. Elle lit vos agents et les archive, et lit le statut des tickets sur les sites Jira que vous ajoutez."
+  },
+  "wasm": "target/wasm32-wasip2/release/jira_archive.wasm",
+  "contributes": {
+    "items": [
+      { "slot": "agent.tools", "id": "ticket", "label": { "en": "Jira ticket", "fr": "Ticket Jira" }, "hint": { "en": "Ticket of this agent and archiving options", "fr": "Ticket de cet agent et options d’archivage" }, "icon": "kanban", "action": { "panel.open": "main" } },
+      { "slot": "agent.menu", "id": "tag", "label": { "en": "Tag with a Jira ticket", "fr": "Associer un ticket Jira" }, "hint": { "en": "Archives the agent once the ticket is done", "fr": "Archive l’agent quand le ticket est terminé" }, "icon": "kanban", "action": { "panel.open": "main" } },
+      { "slot": "menu.squadron", "id": "check", "label": { "en": "Check Jira tickets", "fr": "Vérifier les tickets Jira" }, "hint": { "en": "Tags and archives agents now", "fr": "Associe et archive les agents maintenant" }, "icon": "update", "action": { "run": "check" } }
+    ],
+    "tools": [
+      {
+        "name": "tag",
+        "description": "Tags the calling agent with a Jira ticket, so that Squadron archives the agent once the ticket is done. Use it when the user asks to link this agent to a ticket.",
+        "input": { "type": "object", "properties": { "ticket": { "type": "string", "description": "Ticket key, like RING-123" } }, "required": ["ticket"] }
+      }
+    ],
+    "panels": [{ "id": "main", "title": { "en": "Jira", "fr": "Jira" }, "page": "panel/index.html" }],
+    "accounts": {
+      "label": { "en": "Jira sites", "fr": "Sites Jira" },
+      "check": true,
+      "fields": [
+        { "id": "site", "label": { "en": "Site", "fr": "Site" }, "kind": "host", "hint": { "en": "company.atlassian.net" } },
+        { "id": "email", "label": { "en": "Email", "fr": "E-mail" } },
+        {
+          "id": "token",
+          "label": { "en": "API token", "fr": "Jeton d’API" },
+          "kind": "secret",
+          "hint": { "en": "Create API token (not “with scopes”)", "fr": "Créer un jeton d’API (pas « avec des portées »)" },
+          "url": "https://id.atlassian.com/manage-profile/security/api-tokens"
+        }
+      ]
+    }
+  },
+  "permissions": { "agents": ["read", "archive", "activity", "show"] }
+}

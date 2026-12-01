@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="/_squadron/kit.css" />
+    <style>
+      h2 {
+        margin: 20px 0 8px;
+        font-size: 14px;
+      }
+      h2:first-child {
+        margin-top: 0;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .rule {
+        margin-bottom: 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+      }
+      .rule.exception {
+        border-color: var(--accent);
+      }
+      .rule .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 6px;
+      }
+      .chip {
+        padding: 1px 8px;
+        border-radius: 10px;
+        background: var(--surface-1);
+      }
+      .badge {
+        margin-left: 6px;
+        padding: 0 6px;
+        border-radius: 4px;
+        background: var(--accent);
+        color: var(--surface-0, #000);
+        font-size: 11px;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 8px;
+        margin: 8px 0;
+      }
+      .column {
+        padding: 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+      }
+      .column h3 {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 4px;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .column h3::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--state);
+      }
+      details {
+        margin-top: 20px;
+      }
+      details summary {
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        padding: 4px 6px;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        color: var(--text-muted);
+        font-weight: 500;
+      }
+      code {
+        color: var(--text-strong);
+      }
+      #notice:empty,
+      #sites:empty {
+        display: none;
+      }
+      #sites {
+        margin: 0 0 12px;
+      }
+      #notice {
+        margin: 0 0 12px;
+        padding: 8px 10px;
+        border-radius: 4px;
+        background: var(--surface-1);
+      }
+      input[type='number'] {
+        width: 70px;
+      }
+      .banner {
+        flex: 1;
+        display: flex;
+        color: var(--text);
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--state);
+        border-radius: 4px;
+        background: var(--surface-1);
+      }
+      .banner .ticket {
+        flex: 1;
+        min-width: 0;
+      }
+      .banner .title {
+        overflow: hidden;
+        color: var(--text-strong);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .state {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      .state::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--state);
+      }
+      button.agent,
+      button.link {
+        padding: 0;
+        border: none;
+        background: none;
+        color: var(--accent-link);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      button.agent:hover,
+      button.link:hover {
+        text-decoration: underline;
+      }
+      .new {
+        --state: var(--text-muted);
+      }
+      .indeterminate {
+        --state: var(--accent);
+      }
+      .done {
+        --state: var(--ok-text);
+      }
+      .lost {
+        --state: var(--err-text);
+      }
+    </style>
+  </head>
+  <body>
+    <p id="notice"></p>
+    <div id="sites"></div>
+
+    <h2>Cet agent</h2>
+    <div id="agent" class="row muted">…</div>
+
+    <h2 id="when">Archivage</h2>
+    <p class="muted">Un agent est archivé quand son ticket atteint un des statuts de sa règle, dès qu’il ne travaille pas, n’attend rien de vous, n’est pas épinglé et n’est pas affiché.</p>
+    <div id="rules"></div>
+
+    <h2>Agents suivis</h2>
+    <table>
+      <thead>
+        <tr><th>Agent</th><th>Ticket</th><th>Statut</th><th></th></tr>
+      </thead>
+      <tbody id="tags"></tbody>
+    </table>
+    <p class="row">
+      <button id="check">Vérifier maintenant</button>
+      <span id="last" class="muted"></span>
+    </p>
+
+    <h2>Derniers archivés</h2>
+    <table>
+      <tbody id="history"></tbody>
+    </table>
+
+    <details>
+      <summary>Réglages</summary>
+      <p class="row">
+        <label><input type="checkbox" id="auto" /> Associer d’office un agent dont le nom contient un ticket (RING-123 Titre, Corriger RING-123)</label>
+      </p>
+      <p class="row">
+        <label>Vérifier toutes les <input type="number" id="minutes" min="1" max="1440" /> minutes</label>
+      </p>
+      <button class="primary" id="save">Enregistrer</button>
+    </details>
+
+    <script>
+      const $ = (id) => document.getElementById(id)
+      const el = (tag, text, attrs = {}) => Object.assign(document.createElement(tag), { textContent: text ?? '' }, attrs)
+      const when = (secs) => (secs ? new Date(secs * 1000).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'jamais')
+      let view = null
+      const asked = new Set()
+      let focused = false
+      // A refresh of the panel keeps what the user changed and has not saved yet.
+      let dirty = false
+      let edit = null
+      const CATEGORIES = [
+        ['new', 'À faire'],
+        ['indeterminate', 'En cours'],
+        ['done', 'Terminé'],
+      ]
+      const same = (a) => (b) => a.toLowerCase() === b.toLowerCase()
+
+      const stateClass = (tag) => (!tag.status ? 'lost' : ['new', 'indeterminate', 'done'].includes(tag.category) ? tag.category : 'new')
+
+      function stateOf(tag) {
+        const text = (tag.status ?? 'introuvable sur Jira') + (tag.waiting ? ' · archivage en attente' : '')
+        return el('span', text, { className: `state ${stateClass(tag)}` })
+      }
+
+      function agentCell(id, name, hint) {
+        const cell = el('td')
+        if (!id) return Object.assign(cell, { textContent: name })
+        const button = el('button', name, { className: 'agent', title: hint })
+        button.onclick = () => squadron.send({ type: 'show', agent: id })
+        cell.append(button)
+        return cell
+      }
+
+      function renderAgent(agent) {
+        const box = $('agent')
+        box.replaceChildren()
+        if (!agent) return box.append(el('span', 'Ouvrez ce panneau depuis un agent.'))
+        if (agent.tag) {
+          const t = agent.tag
+          const banner = el('div', '', { className: `banner ${stateClass(t)}` })
+          const ticket = el('div', '', { className: 'ticket' })
+          const how = t.auto ? 'associé d’office' : 'associé à la main'
+          const line = el('div', '', { className: 'row' })
+          line.append(el('code', t.key), stateOf(t), el('span', `· ${how}`, { className: 'muted' }))
+          ticket.append(line, el('div', t.title, { className: 'title', title: t.title }))
+          const remove = el('button', 'Désassocier')
+          remove.onclick = () => squadron.send({ type: 'untag' })
+          banner.append(ticket, remove)
+          return box.append(banner)
+        }
+        const input = el('input', '', { placeholder: 'RING-123', value: '' })
+        const add = el('button', 'Associer', { className: 'primary' })
+        const send = () => {
+          const ticket = input.value.trim()
+          if (ticket) squadron.send({ type: 'tag', ticket })
+        }
+        add.onclick = send
+        input.onkeydown = (e) => {
+          if (e.key === 'Enter') send()
+        }
+        box.append(input, add)
+        if (!focused) {
+          focused = true
+          input.focus()
+        }
+        if (agent.untagged) box.append(el('span', 'Pas de ticket associé d’office.', { className: 'muted' }))
+      }
+
+      function renderSites(sites) {
+        const box = $('sites')
+        box.replaceChildren()
+        const line = (text, label, account) => {
+          const row = el('p', '', { className: 'row' })
+          const open = el('button', label, { className: 'primary' })
+          open.onclick = () => squadron.send({ type: 'account', account })
+          row.append(el('span', text), open)
+          box.append(row)
+        }
+        if (!sites.length) line('Aucun site Jira : l’extension ne peut lire aucun ticket.', 'Ajouter un site Jira')
+        for (const s of sites.filter((s) => s.refused)) line(`⚠ ${s.site} refuse l’e-mail ou le jeton.`, 'Corriger', s.id)
+      }
+
+      function chips(list) {
+        const box = el('div', '', { className: 'chips' })
+        if (!list.length) box.append(el('span', 'Aucun statut : jamais archivé.', { className: 'muted' }))
+        box.append(...list.map((name) => el('span', name, { className: 'chip' })))
+        return box
+      }
+
+      function link(text, onclick) {
+        const button = el('button', text, { className: 'link' })
+        button.onclick = onclick
+        return button
+      }
+
+      function open(scope, list) {
+        edit = { scope, checked: [...list] }
+        renderRules(view)
+      }
+
+      function editor(v) {
+        const box = el('div')
+        const loaded = v.statuses ?? []
+        const known = (category) => loaded.filter((s) => s.category === category).map((s) => s.name)
+        const others = [
+          ...loaded.filter((s) => !CATEGORIES.some(([key]) => key === s.category)).map((s) => s.name),
+          ...edit.checked.filter((n) => !loaded.some((s) => same(n)(s.name))),
+        ]
+        const groups = [...CATEGORIES.map(([key, label]) => [key, label, known(key)]), ['', 'Autres', others]]
+        const columns = el('div', '', { className: 'columns' })
+        for (const [key, label, names] of groups.filter(([, , names]) => names.length)) {
+          const column = el('div', '', { className: `column ${key || 'new'}` })
+          column.append(el('h3', label))
+          for (const name of names) {
+            const input = el('input', '', { type: 'checkbox', checked: edit.checked.some(same(name)) })
+            input.onchange = () => {
+              edit.checked = edit.checked.filter((n) => !same(n)(name))
+              if (input.checked) edit.checked.push(name)
+            }
+            const row = el('label')
+            row.append(input, name)
+            column.append(row)
+          }
+          columns.append(column)
+        }
+        if (!loaded.length && !others.length) columns.append(el('span', 'Chargement des statuts depuis Jira…', { className: 'muted' }))
+        const save = el('button', 'Enregistrer', { className: 'primary' })
+        save.onclick = () => {
+          squadron.send({ type: 'rule', scope: edit.scope, statuses: edit.checked })
+          edit = null
+        }
+        const cancel = el('button', 'Annuler')
+        cancel.onclick = () => {
+          edit = null
+          renderRules(view)
+        }
+        const actions = el('div', '', { className: 'row' })
+        actions.append(save, cancel, link('Recharger les statuts depuis Jira', () => squadron.send({ type: 'statuses' })))
+        box.append(columns, actions)
+        return box
+      }
+
+      function card(title, action, exception) {
+        const box = el('div', '', { className: `rule${exception ? ' exception' : ''}` })
+        const head = el('div', '', { className: 'head' })
+        const name = el('b', title)
+        if (exception) name.append(el('span', 'exception', { className: 'badge' }))
+        head.append(name)
+        if (action) head.append(action)
+        box.append(head)
+        return box
+      }
+
+      function renderRules(v) {
+        const box = $('rules')
+        box.replaceChildren()
+        const tag = v.agent?.tag
+        $('when').textContent = tag ? `Quand archiver ${tag.key} ?` : 'Archivage'
+        if (!tag) {
+          const hint = v.agent ? 'Associez un ticket à cet agent pour choisir quand l’archiver.' : 'Ouvrez ce panneau depuis un agent.'
+          return box.append(el('p', hint, { className: 'muted' }))
+        }
+        const rule = v.rule ?? []
+        const editingProject = edit?.scope === 'project'
+        const project = card(`Règle du projet ${v.project}`, editingProject ? null : link('Modifier', () => open('project', rule)))
+        project.append(el('div', `Pour les agents de ${v.project} sans exception`, { className: 'muted' }), editingProject ? editor(v) : chips(rule))
+        box.append(project)
+
+        const editingAgent = edit?.scope === 'agent'
+        if (!v.own && !editingAgent) {
+          const line = el('p', '', { className: 'row' })
+          line.append(el('span', 'Cet agent suit la règle du projet.'), link('Définir une exception', () => open('agent', rule)))
+          return box.append(line)
+        }
+        const back = v.own ? link('Revenir à la règle du projet', () => {
+          edit = null
+          squadron.send({ type: 'rule', scope: 'agent', statuses: null })
+        }) : null
+        const agent = card('Cet agent', back, true)
+        agent.append(el('div', `${tag.key} sera archivé quand il atteindra :`, { className: 'muted' }))
+        if (editingAgent) agent.append(editor(v))
+        else {
+          const list = chips(v.own)
+          list.append(link('Modifier', () => open('agent', v.own)))
+          agent.append(list)
+        }
+        box.append(agent)
+      }
+
+      function render(v) {
+        if (v.agent?.id !== view?.agent?.id || v.project !== view?.project || !v.agent?.tag) edit = null
+        view = v
+        $('notice').textContent = v.notice ?? ''
+        renderSites(v.sites ?? [])
+        renderAgent(v.agent)
+        renderRules(v)
+        if (!dirty) {
+          $('auto').checked = v.settings.auto
+          $('minutes').value = v.settings.minutes
+        }
+        $('tags').replaceChildren(
+          ...v.tags.map(({ id, tag }) => {
+            const row = el('tr')
+            const status = el('td')
+            status.append(stateOf(tag))
+            if (tag.statuses) status.append(el('div', 'exception à la règle du projet', { className: 'muted' }))
+            const remove = el('button', 'Désassocier')
+            remove.onclick = () => squadron.send({ type: 'untag', agent: id })
+            const action = el('td')
+            action.append(remove)
+            row.append(agentCell(id, tag.agent, 'Afficher cet agent'), el('td', `${tag.key} ${tag.title}`), status, action)
+            return row
+          }),
+        )
+        if (!v.tags.length) {
+          const row = el('tr')
+          row.append(el('td', 'Aucun agent suivi.', { className: 'muted', colSpan: 4 }))
+          $('tags').append(row)
+        }
+        $('history').replaceChildren(...v.history.map((h) => {
+          const row = el('tr')
+          row.append(agentCell(h.id, h.agent, 'Afficher cet agent dans les archives'), el('td', `${h.key} · ${h.status}`), el('td', when(h.at), { className: 'muted' }))
+          return row
+        }))
+        $('last').textContent = `Dernière vérification : ${when(v.last.at)}${v.last.error ? ` · ${v.last.error}` : ''}`
+        if (v.project && !v.statuses && !asked.has(v.project)) {
+          asked.add(v.project)
+          squadron.send({ type: 'statuses' })
+        }
+      }
+
+      $('auto').onchange = () => (dirty = true)
+      $('minutes').oninput = () => (dirty = true)
+      $('save').onclick = () => {
+        dirty = false
+        squadron.send({
+          type: 'settings',
+          minutes: Math.max(1, parseInt($('minutes').value) || 15),
+          auto: $('auto').checked,
+        })
+      }
+      $('check').onclick = () => squadron.send({ type: 'check' })
+      squadron.on(render)
+      squadron.send({ type: 'ready' })
+    </script>
+  </body>
+</html>
