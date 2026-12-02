@@ -1,8 +1,8 @@
 {
   "id": "jira-archive",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "api": 1,
-  "squadron": ">=0.64.0",
+  "squadron": ">=0.74.0",
   "category": "tools",
   "name": { "en": "Jira archiving", "fr": "Archivage Jira" },
   "description": {
@@ -13,8 +13,9 @@
   "contributes": {
     "items": [
       { "slot": "agent.tools", "id": "ticket", "label": { "en": "Jira ticket", "fr": "Ticket Jira" }, "hint": { "en": "Ticket of this agent and archiving options", "fr": "Ticket de cet agent et options d’archivage" }, "icon": "kanban", "action": { "panel.open": "main" } },
-      { "slot": "agent.menu", "id": "tag", "label": { "en": "Tag with a Jira ticket", "fr": "Associer un ticket Jira" }, "hint": { "en": "Archives the agent once the ticket is done", "fr": "Archive l’agent quand le ticket est terminé" }, "icon": "kanban", "action": { "panel.open": "main" } },
-      { "slot": "menu.squadron", "id": "check", "label": { "en": "Check Jira tickets", "fr": "Vérifier les tickets Jira" }, "hint": { "en": "Tags and archives agents now", "fr": "Associe et archive les agents maintenant" }, "icon": "update", "action": { "run": "check" } }
+      { "slot": "agent.menu", "id": "tag", "label": { "en": "Tag with a Jira ticket", "fr": "Associer un ticket Jira" }, "hint": { "en": "Archives the agent once the ticket is done", "fr": "Archive l’agent quand le ticket est terminé" }, "icon": "kanban", "keys": "Ctrl+Alt+J", "action": { "panel.open": "main" } },
+      { "slot": "menu.squadron", "id": "check", "label": { "en": "Check Jira tickets", "fr": "Vérifier les tickets Jira" }, "hint": { "en": "Tags and archives agents now", "fr": "Associe et archive les agents maintenant" }, "icon": "update", "action": { "run": "check" } },
+      { "slot": "header.pages", "id": "page", "label": { "en": "Jira archiving", "fr": "Archivage Jira" }, "hint": { "en": "Archiving rules of every Jira project, followed agents and history", "fr": "Règles d’archivage de chaque projet Jira, agents suivis et historique" }, "icon": "archive", "action": { "panel.open": "page" } }
     ],
     "tools": [
       {
@@ -46,7 +47,10 @@
         }
       ]
     },
-    "panels": [{ "id": "main", "title": { "en": "Jira", "fr": "Jira" }, "page": "panel/index.html" }],
+    "panels": [
+      { "id": "main", "title": { "en": "Jira", "fr": "Jira" }, "page": "panel/index.html" },
+      { "id": "page", "title": { "en": "Jira archiving", "fr": "Archivage Jira" }, "page": "panel/page.html" }
+    ],
     "accounts": {
       "label": { "en": "Jira sites", "fr": "Sites Jira" },
       "check": true,

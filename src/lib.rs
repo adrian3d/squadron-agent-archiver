@@ -1,15 +1,16 @@
 mod jira;
 mod rules;
 
-use rules::{Options, Settings, Tag, Tags, jira_project, ticket_key, ticket_keys};
+use rules::{Options, Settings, Tag, Tags, jira_project, project_key, ticket_key, ticket_keys};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use squadron_extension_api::{Account, Agent, Extension, host, squadron_extension};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const PANEL: &str = "main";
+const PAGE: &str = "page";
 const FIRST_CHECK: u32 = 30;
 const HISTORY: usize = 20;
 const PROJECT_STATUSES: &str = "project-statuses";
@@ -17,6 +18,9 @@ const PROJECT_STATUSES: &str = "project-statuses";
 thread_local! {
     /// The agent beside the open panel, so that a live change refreshes it.
     static PANEL_AGENT: RefCell<Option<Option<Agent>>> = const { RefCell::new(None) };
+    static PAGE_OPEN: Cell<bool> = const { Cell::new(false) };
+    /// Set by a click on a notification: the page may still be loading, so every view carries it until the page acts.
+    static PAGE_FOCUS: Cell<Option<u64>> = const { Cell::new(None) };
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -26,6 +30,8 @@ struct Archived {
     key: String,
     status: String,
     at: u64,
+    #[serde(default)]
+    url: String,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -56,6 +62,13 @@ fn options() -> Options {
 
 fn arm() {
     host::set_timer(options().minutes.max(1) * 60);
+}
+
+fn announce(title: &str, body: &str) {
+    let focus = json!({ "focus": "history" }).to_string();
+    if host::notify_page(title, body, PAGE, Some(&focus)).is_err() {
+        host::notify(title, body);
+    }
 }
 
 fn chip(id: &str, tag: Option<&Tag>) {
@@ -245,9 +258,9 @@ fn refresh(settings: &Settings, agents: &[Agent], tags: &mut Tags) -> Result<usi
         if tag.waiting {
             continue;
         }
-        host::notify(
-            "Jira",
-            &format!("{} archivé : {} est {status}.", tag.agent, tag.key),
+        announce(
+            "Agent archivé",
+            &format!("{} : {} est {status}.", tag.agent, tag.key),
         );
         history.insert(
             0,
@@ -257,6 +270,7 @@ fn refresh(settings: &Settings, agents: &[Agent], tags: &mut Tags) -> Result<usi
                 key: tag.key.clone(),
                 status,
                 at: now(),
+                url: tag.url.clone(),
             },
         );
         archived.push(id.clone());
@@ -275,6 +289,14 @@ fn project_of(agent: Option<&Agent>) -> Option<String> {
     Some(jira_project(&tag.key).to_string())
 }
 
+fn sites() -> Vec<Value> {
+    let refused = jira::refused();
+    host::accounts()
+        .iter()
+        .map(|a| json!({ "id": a.id, "site": jira::site(a), "refused": refused.contains(&a.id) }))
+        .collect()
+}
+
 fn view(agent: Option<&Agent>, notice: Option<String>) -> Value {
     let tags: Tags = load("tags");
     let skipped: BTreeMap<String, String> = load("skipped");
@@ -282,13 +304,8 @@ fn view(agent: Option<&Agent>, notice: Option<String>) -> Value {
     let project = project_of(agent);
     let statuses: BTreeMap<String, Vec<jira::Status>> = load(PROJECT_STATUSES);
     let loaded = project.as_ref().and_then(|p| statuses.get(p));
-    let refused = jira::refused();
-    let sites: Vec<Value> = host::accounts()
-        .iter()
-        .map(|a| json!({ "id": a.id, "site": jira::site(a), "refused": refused.contains(&a.id) }))
-        .collect();
     json!({
-        "sites": sites,
+        "sites": sites(),
         "project": project,
         "statuses": loaded,
         "rule": project.as_deref().map(|p| settings.chosen(p)),
@@ -299,10 +316,38 @@ fn view(agent: Option<&Agent>, notice: Option<String>) -> Value {
             "tag": tags.get(&a.id),
             "untagged": skipped.contains_key(&a.id),
         })),
-        "tags": tags.iter().map(|(id, t)| json!({ "id": id, "tag": t })).collect::<Vec<_>>(),
+        "notice": notice,
+    })
+}
+
+fn page_view(notice: Option<String>) -> Value {
+    let tags: Tags = load("tags");
+    let settings: Settings = load("settings");
+    let projects: Vec<Value> = settings
+        .known_projects(&tags)
+        .into_iter()
+        .map(|key| {
+            let agents: Vec<Value> = tags
+                .iter()
+                .filter(|(_, t)| jira_project(&t.key) == key)
+                .map(|(id, t)| json!({ "id": id, "tag": t }))
+                .collect();
+            json!({
+                "key": key,
+                "rule": settings.chosen(&key),
+                "own": settings.projects.contains_key(&key),
+                "agents": agents,
+            })
+        })
+        .collect();
+    json!({
+        "sites": sites(),
+        "projects": projects,
+        "statuses": load::<BTreeMap<String, Vec<jira::Status>>>(PROJECT_STATUSES),
         "history": load::<Vec<Archived>>("history"),
         "last": load::<Last>("last"),
         "notice": notice,
+        "focus": PAGE_FOCUS.get(),
     })
 }
 
@@ -310,33 +355,71 @@ fn show(agent: Option<&Agent>, notice: Option<String>) {
     host::panel_post(PANEL, &view(agent, notice).to_string());
 }
 
-fn repaint() {
+fn show_page(notice: Option<String>) {
+    host::panel_post(PAGE, &page_view(notice).to_string());
+}
+
+fn signal_waiting() {
+    let tags: Tags = load("tags");
+    let accounts = host::accounts();
+    let refused = jira::refused();
+    let sites: Vec<String> = accounts
+        .iter()
+        .filter(|a| refused.contains(&a.id))
+        .map(jira::site)
+        .collect();
+    let held = tags.values().filter(|t| t.waiting).count();
+    let (count, detail) = rules::waiting(accounts.len(), &sites, held);
+    if let Err(e) = host::set_waiting(PAGE, count, detail.as_deref(), None) {
+        host::log(&e);
+    }
+}
+
+fn update_views() {
     PANEL_AGENT.with_borrow(|open| {
         if let Some(agent) = open {
             show(agent.as_ref(), None);
         }
     });
+    if PAGE_OPEN.get() {
+        show_page(None);
+    }
+    signal_waiting();
 }
 
-fn on_panel(message: &Value, agent: Option<&Agent>) -> Option<String> {
+/// The page names the Jira project; the panel of an agent means the project of its ticket.
+fn project_for(message: &Value, agent: Option<&Agent>) -> Option<Result<String, String>> {
+    match message["project"].as_str() {
+        Some(p) => Some(
+            project_key(p).ok_or_else(|| format!("{p} n’est pas une clé de projet Jira, comme RING.")),
+        ),
+        None => project_of(agent).map(Ok),
+    }
+}
+
+fn on_message(message: &Value, agent: Option<&Agent>) -> Option<String> {
     let failed = |e: String| Some(format!("⚠ {e}"));
     match message["type"].as_str()? {
         "rule" => {
-            let mut tags: Tags = load("tags");
-            let tag = tags.get_mut(&agent?.id)?;
             let chosen: Option<Vec<String>> =
                 serde_json::from_value(message["statuses"].clone()).ok();
             match message["scope"].as_str()? {
+                // `null` statuses remove the project's rule, or bring the agent back to it.
                 "project" => {
+                    let project = match project_for(message, agent)? {
+                        Ok(project) => project,
+                        Err(e) => return failed(e),
+                    };
                     let mut settings: Settings = load("settings");
-                    let project = jira_project(&tag.key).into();
-                    settings
-                        .projects
-                        .insert(project, chosen.unwrap_or_default());
+                    match chosen {
+                        Some(list) => settings.projects.insert(project, list),
+                        None => settings.projects.remove(&project),
+                    };
                     save("settings", &settings);
                 }
-                // `null` statuses bring the agent back to its project's rule.
                 "agent" => {
+                    let mut tags: Tags = load("tags");
+                    let tag = tags.get_mut(&agent?.id)?;
                     tag.statuses = chosen;
                     save("tags", &tags);
                 }
@@ -345,7 +428,10 @@ fn on_panel(message: &Value, agent: Option<&Agent>) -> Option<String> {
             check().err().and_then(failed)
         }
         "statuses" => {
-            let project = project_of(agent)?;
+            let project = match project_for(message, agent)? {
+                Ok(project) => project,
+                Err(e) => return failed(e),
+            };
             match jira::statuses(&project) {
                 Ok(list) => {
                     let mut statuses: BTreeMap<String, Vec<jira::Status>> = load(PROJECT_STATUSES);
@@ -388,26 +474,30 @@ struct JiraArchive;
 impl Extension for JiraArchive {
     fn on_event(name: String, agent: Option<Agent>, data: String) {
         match name.as_str() {
-            "started" => host::set_timer(FIRST_CHECK),
+            "started" => {
+                host::set_timer(FIRST_CHECK);
+                signal_waiting();
+            }
             "timer" => {
                 if let Err(e) = check() {
                     host::log(&e);
                 }
                 arm();
+                update_views();
             }
             "options.changed" => {
                 arm();
                 if let Err(e) = check() {
                     host::log(&e);
                 }
-                repaint();
+                update_views();
             }
             "agent.status" | "agent.started" | "agent.archived" => {
                 let Ok(activity) = serde_json::from_str::<Activity>(&data) else {
                     return;
                 };
                 match follow(&activity) {
-                    Ok(true) => repaint(),
+                    Ok(true) => update_views(),
                     Ok(false) => {}
                     Err(e) => host::log(&e),
                 }
@@ -417,15 +507,47 @@ impl Extension for JiraArchive {
                 if let Err(e) = check() {
                     host::log(&e);
                 }
-                repaint();
+                update_views();
             }
             "panel.message" => {
                 let data: Value = serde_json::from_str(&data).unwrap_or_default();
-                let notice = on_panel(&data["message"], agent.as_ref());
-                show(agent.as_ref(), notice);
-                PANEL_AGENT.set(Some(agent));
+                let message = &data["message"];
+                if data["panel"] == PAGE {
+                    if message["type"] != "ready" {
+                        PAGE_FOCUS.set(None);
+                    }
+                    PAGE_OPEN.set(true);
+                    let notice = on_message(message, None);
+                    show_page(notice);
+                    PANEL_AGENT.with_borrow(|open| {
+                        if let Some(agent) = open {
+                            show(agent.as_ref(), None);
+                        }
+                    });
+                } else {
+                    let notice = on_message(message, agent.as_ref());
+                    show(agent.as_ref(), notice);
+                    PANEL_AGENT.set(Some(agent));
+                    if PAGE_OPEN.get() {
+                        show_page(None);
+                    }
+                }
+                signal_waiting();
             }
-            "panel.closed" => PANEL_AGENT.set(None),
+            "notification.clicked" => {
+                PAGE_OPEN.set(true);
+                PAGE_FOCUS.set(Some(now()));
+                show_page(None);
+            }
+            "panel.closed" => {
+                let data: Value = serde_json::from_str(&data).unwrap_or_default();
+                if data["panel"] == PAGE {
+                    PAGE_OPEN.set(false);
+                    PAGE_FOCUS.set(None);
+                } else {
+                    PANEL_AGENT.set(None);
+                }
+            }
             _ => {}
         }
     }
@@ -433,10 +555,11 @@ impl Extension for JiraArchive {
     fn run(action: String, _agent: Option<Agent>) -> Result<(), String> {
         match action.as_str() {
             "check" => {
-                let archived = check()?;
-                host::notify(
-                    "Jira",
-                    &format!("Tickets vérifiés, {archived} agent(s) archivé(s)."),
+                let archived = check();
+                update_views();
+                announce(
+                    "Tickets vérifiés",
+                    &format!("{} agent(s) archivé(s).", archived?),
                 );
                 Ok(())
             }

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="/_squadron/kit.css" />
+    <link rel="stylesheet" href="common.css" />
+    <style>
+      body {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 20px 24px;
+      }
+      .rule table {
+        margin-top: 10px;
+      }
+      .rule td:last-child {
+        text-align: right;
+      }
+      .title {
+        color: var(--text-muted);
+      }
+    </style>
+  </head>
+  <body>
+    <p id="notice"></p>
+    <div id="sites"></div>
+
+    <h2>Règles d’archivage</h2>
+    <p class="muted">Un agent est archivé quand son ticket atteint un des statuts de la règle de son projet Jira, ou de son exception, dès qu’il ne travaille pas, n’attend rien de vous, n’est pas épinglé et n’est pas affiché.</p>
+    <div id="projects"></div>
+    <p class="row">
+      <input id="project" placeholder="Projet Jira, comme RING" />
+      <button id="add">Ajouter une règle</button>
+    </p>
+
+    <p class="row">
+      <button id="check">Vérifier maintenant</button>
+      <span id="last" class="muted"></span>
+    </p>
+
+    <h2 id="history">Derniers archivés</h2>
+    <table>
+      <tbody id="archived"></tbody>
+    </table>
+
+    <script src="common.js"></script>
+    <script>
+      let view = null
+      const asked = new Set()
+      let scrolled = null
+      // A live refresh of the page keeps the rule being edited.
+      let edit = null
+
+      function load(project) {
+        if (asked.has(project)) return
+        asked.add(project)
+        squadron.send({ type: 'statuses', project })
+      }
+
+      function open(project, list) {
+        edit = { project, checked: [...list] }
+        if (!view.statuses?.[project]) load(project)
+        renderProjects(view)
+      }
+
+      function agentsTable(agents) {
+        const table = el('table')
+        for (const { id, tag } of agents) {
+          const row = el('tr')
+          const ticket = el('td')
+          ticket.append(ticketLink(tag.key, tag.url), ' ', el('span', tag.title, { className: 'title' }))
+          const status = el('td')
+          status.append(stateOf(tag))
+          if (tag.statuses) status.append(el('div', `exception : ${tag.statuses.join(', ') || 'aucun statut'}`, { className: 'muted' }))
+          const action = el('td')
+          action.append(link('Désassocier', () => squadron.send({ type: 'untag', agent: id })))
+          row.append(agentCell(id, tag.agent, 'Afficher cet agent'), ticket, status, action)
+          table.append(row)
+        }
+        return table
+      }
+
+      function projectCard(p) {
+        const editing = edit?.project === p.key
+        const remove = p.own && !p.agents.length && !editing
+          ? link('Retirer', () => squadron.send({ type: 'rule', scope: 'project', project: p.key, statuses: null }))
+          : null
+        const box = card(`Projet ${p.key}`, [editing ? null : link('Modifier', () => open(p.key, p.rule)), remove])
+        if (editing) {
+          box.append(statusEditor({
+            statuses: view.statuses?.[p.key],
+            checked: edit.checked,
+            onSave: () => {
+              squadron.send({ type: 'rule', scope: 'project', project: p.key, statuses: edit.checked })
+              edit = null
+            },
+            onCancel: () => {
+              edit = null
+              renderProjects(view)
+            },
+            onReload: () => squadron.send({ type: 'statuses', project: p.key }),
+          }))
+        } else box.append(chips(p.rule))
+        const count = p.agents.length
+        box.append(count ? agentsTable(p.agents) : el('div', 'Aucun agent suivi.', { className: 'muted' }))
+        return box
+      }
+
+      function renderProjects(v) {
+        const list = [...v.projects]
+        if (edit && !list.some((p) => p.key === edit.project)) list.push({ key: edit.project, rule: [], own: false, agents: [] })
+        $('projects').replaceChildren(...list.map(projectCard))
+        if (!list.length) $('projects').append(el('p', 'Aucun projet : associez un ticket à un agent, ou ajoutez une règle.', { className: 'muted' }))
+      }
+
+      function render(v) {
+        view = v
+        $('notice').textContent = v.notice ?? ''
+        renderSites(v.sites ?? [])
+        renderProjects(v)
+        $('archived').replaceChildren(...v.history.map((h) => {
+          const row = el('tr')
+          const ticket = el('td')
+          ticket.append(ticketLink(h.key, h.url), ` · ${h.status}`)
+          row.append(agentCell(h.id, h.agent, 'Afficher cet agent dans les archives'), ticket, el('td', when(h.at), { className: 'muted' }))
+          return row
+        }))
+        if (!v.history.length) $('archived').append(el('tr', '', { innerHTML: '<td class="muted">Aucun agent archivé.</td>' }))
+        $('last').textContent = `Dernière vérification : ${when(v.last.at)}${v.last.error ? ` · ${v.last.error}` : ''}`
+        if (v.focus && v.focus !== scrolled) {
+          scrolled = v.focus
+          $('history').scrollIntoView({ block: 'start' })
+        }
+      }
+
+      const add = () => {
+        const project = $('project').value.trim().toUpperCase()
+        if (!project) return
+        if (!/^[A-Z][A-Z0-9_]+$/.test(project)) {
+          $('notice').textContent = `⚠ ${project} n’est pas une clé de projet Jira, comme RING.`
+          return
+        }
+        $('project').value = ''
+        const known = view.projects.find((p) => p.key === project)
+        open(project, known?.rule ?? [])
+      }
+      $('add').onclick = add
+      $('project').onkeydown = (e) => {
+        if (e.key === 'Enter') add()
+      }
+      $('check').onclick = () => squadron.send({ type: 'check' })
+      squadron.on(render)
+      squadron.send({ type: 'ready' })
+    </script>
+  </body>
+</html>

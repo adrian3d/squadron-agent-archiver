@@ -1,3 +1,12 @@
+## 0.5.0 · 2026-12-02
+
+- A page in the Extensions menu of the header, Jira archiving, sets the rule of every Jira project, even before an agent is tagged with one, and shows the followed agents by project and the latest archived ones.
+- The Overview shows what waits for you: a Jira site to add or whose token Jira refuses, agents whose ticket is done but that Squadron cannot archive yet.
+- A click on the notification of an archived agent opens the page at the history. Notifications no longer repeat "Jira" after the extension's name.
+- Ticket keys in the panel and on the page open the ticket in your browser.
+- Ctrl+Alt+J opens the Jira ticket panel of the agent on screen.
+- Needs Squadron 0.74.0. The agent's panel keeps its ticket, its project's rule and its exception.
+
 ## 0.4.0 · 2026-12-01
 
 - Tagging agents on their own and the check interval move to the extension's page in Settings › Extensions. A value you had changed in the panel goes back to its default: on, every 15 minutes.

@@ -1,0 +1,157 @@
+h2 {
+  margin: 20px 0 8px;
+  font-size: 14px;
+}
+h2:first-child {
+  margin-top: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rule {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.rule.exception {
+  border-color: var(--accent);
+}
+.rule .head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rule .head .actions {
+  display: flex;
+  gap: 12px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.chip {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+.badge {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--surface-0, #000);
+  font-size: 11px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.column {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.column h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.column h3::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state);
+}
+label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+td,
+th {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+code,
+a.key {
+  color: var(--text-strong);
+  font-family: var(--mono);
+}
+a.key {
+  color: var(--accent-link);
+}
+#notice:empty,
+#sites:empty {
+  display: none;
+}
+#sites {
+  margin: 0 0 12px;
+}
+#notice {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--surface-1);
+}
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.state::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state);
+}
+button.agent,
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-link);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.agent:hover,
+button.link:hover {
+  text-decoration: underline;
+}
+.new {
+  --state: var(--text-muted);
+}
+.indeterminate {
+  --state: var(--accent);
+}
+.done {
+  --state: var(--ok-text);
+}
+.lost {
+  --state: var(--err-text);
+}

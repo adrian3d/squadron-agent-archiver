@@ -1,3 +1,12 @@
+## 0.5.0 · 2026-12-02
+
+- Une page du menu Extensions de l’en-tête, Archivage Jira, règle chaque projet Jira, même avant qu’un agent y soit associé, et montre les agents suivis par projet et les derniers archivés.
+- L’Overview montre ce qui vous attend : un site Jira à ajouter ou dont Jira refuse le jeton, des agents dont le ticket est terminé mais que Squadron ne peut pas encore archiver.
+- Un clic sur la notification d’un agent archivé ouvre la page à l’historique. Les notifications ne répètent plus « Jira » après le nom de l’extension.
+- Les clés de ticket du panneau et de la page ouvrent le ticket dans le navigateur.
+- Ctrl+Alt+J ouvre le panneau Ticket Jira de l’agent à l’écran.
+- Demande Squadron 0.74.0. Le panneau de l’agent garde son ticket, la règle de son projet et son exception.
+
 ## 0.4.0 · 2026-12-01
 
 - L'association d'office et l'intervalle de vérification passent sur la page de l'extension, dans Réglages › Extensions. Une valeur changée dans le panneau revient à sa valeur par défaut : activée, toutes les 15 minutes.

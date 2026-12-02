@@ -67,7 +67,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jira_archive"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -182,8 +182,8 @@ dependencies = [
 
 [[package]]
 name = "squadron_extension_api"
-version = "1.19.0"
-source = "git+https://github.com/akki-team/squadron-extensions?rev=998d87cae3f4e190ece1306b6bd9f49118d65a86#998d87cae3f4e190ece1306b6bd9f49118d65a86"
+version = "1.24.0"
+source = "git+https://github.com/akki-team/squadron-extensions?rev=7294b96b566235194a02e02044ffd22b5e21456a#7294b96b566235194a02e02044ffd22b5e21456a"
 dependencies = [
  "serde",
  "serde_json",

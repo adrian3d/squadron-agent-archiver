@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The options of Settings › Extensions; the defaults mirror `extension.json`.
 #[derive(Deserialize, Debug, PartialEq)]
@@ -46,6 +46,46 @@ impl Settings {
             .iter()
             .any(|s| s.eq_ignore_ascii_case(status.trim()))
     }
+
+    /// The Jira projects with a rule or a followed agent.
+    pub fn known_projects(&self, tags: &Tags) -> Vec<String> {
+        let mut list: BTreeSet<String> = self.projects.keys().cloned().collect();
+        list.extend(tags.values().map(|t| jira_project(&t.key).to_string()));
+        list.into_iter().collect()
+    }
+}
+
+pub fn project_key(text: &str) -> Option<String> {
+    let key = text.trim().to_ascii_uppercase();
+    is_key(&format!("{key}-1")).then_some(key)
+}
+
+const DETAIL: usize = 60;
+
+/// The line of the Overview: Squadron refuses a `detail` longer than 60 characters.
+pub fn waiting(sites: usize, refused: &[String], held: usize) -> (u32, Option<String>) {
+    let mut parts = vec![];
+    if sites == 0 {
+        parts.push("Aucun site Jira : ajoutez-en un".to_string());
+    }
+    match refused {
+        [] => {}
+        [site] => parts.push(format!("Jira refuse le jeton de {site}")),
+        many => parts.push(format!("Jira refuse le jeton de {} sites", many.len())),
+    }
+    match held {
+        0 => {}
+        1 => parts.push("1 agent attend d’être archivé".into()),
+        n => parts.push(format!("{n} agents attendent d’être archivés")),
+    }
+    let count = u32::from(sites == 0) + refused.len() as u32 + held as u32;
+    let detail = parts.join(" · ");
+    let detail = if detail.chars().count() > DETAIL {
+        detail.chars().take(DETAIL - 1).chain(['…']).collect()
+    } else {
+        detail
+    };
+    (count, (count > 0).then_some(detail))
 }
 
 pub fn jira_project(key: &str) -> &str {
@@ -231,7 +271,6 @@ mod tests {
         let settings = Settings {
             statuses: vec!["Terminé".into()],
             projects: BTreeMap::from([("RING".into(), vec!["Livré".into(), "Done".into()])]),
-            ..Settings::default()
         };
         assert!(settings.archives(&tag("RING-1", None), "Done"));
         assert!(settings.archives(&tag("RING-1", None), " done "));
@@ -292,6 +331,50 @@ mod tests {
         let saved = r#"{"statuses":["Done"],"minutes":5,"auto":false}"#;
         let settings: Settings = serde_json::from_str(saved).unwrap();
         assert!(settings.archives(&tag("RING-1", None), "Done"));
+    }
+
+    #[test]
+    fn lists_the_projects_with_a_rule_or_an_agent() {
+        let settings = Settings {
+            projects: BTreeMap::from([("DEL".into(), vec![]), ("RING".into(), vec![])]),
+            ..Settings::default()
+        };
+        let tags = Tags::from([
+            ("a".into(), tag("RING-1", None)),
+            ("b".into(), tag("ABC-2", None)),
+        ]);
+        assert_eq!(settings.known_projects(&tags), ["ABC", "DEL", "RING"]);
+    }
+
+    #[test]
+    fn recognizes_project_keys() {
+        assert_eq!(project_key(" ring ").as_deref(), Some("RING"));
+        assert_eq!(project_key("AB_2").as_deref(), Some("AB_2"));
+        for no in ["", "R", "1RING", "RING-1", "RI NG"] {
+            assert_eq!(project_key(no), None, "{no}");
+        }
+    }
+
+    #[test]
+    fn tells_the_overview_what_waits() {
+        assert_eq!(waiting(1, &[], 0), (0, None));
+        assert_eq!(
+            waiting(0, &[], 0),
+            (1, Some("Aucun site Jira : ajoutez-en un".into()))
+        );
+        assert_eq!(
+            waiting(2, &["acme.atlassian.net".into()], 1),
+            (
+                2,
+                Some("Jira refuse le jeton de acme.atlassian.net · 1 agent attend d’être archivé".chars().take(59).chain(['…']).collect())
+            )
+        );
+        assert_eq!(
+            waiting(2, &[], 3),
+            (3, Some("3 agents attendent d’être archivés".into()))
+        );
+        let (_, detail) = waiting(3, &["a".repeat(80), "b".into()], 12);
+        assert_eq!(detail.unwrap(), "Jira refuse le jeton de 2 sites · 12 agents attendent d’êtr…");
     }
 
     #[test]

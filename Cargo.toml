@@ -1,6 +1,6 @@
 [package]
 name = "jira_archive"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/adrian3d/squadron-jira-ticket-archiver"
@@ -9,7 +9,7 @@ repository = "https://github.com/adrian3d/squadron-jira-ticket-archiver"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-squadron_extension_api = { git = "https://github.com/akki-team/squadron-extensions", rev = "998d87cae3f4e190ece1306b6bd9f49118d65a86" }
+squadron_extension_api = { git = "https://github.com/akki-team/squadron-extensions", rev = "7294b96b566235194a02e02044ffd22b5e21456a" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
